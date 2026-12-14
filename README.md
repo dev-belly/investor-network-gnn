@@ -170,7 +170,12 @@ outputs/
 | `stock_industry.parquet` | 行=stock_id, 列=industry |
 | `market_regime.parquet` | 行=date, 列=regime（bull / bear / sideways） |
 
-下次启动时 `loader.py` 会直接读 cache 而不重新生成。
+默认情况下，六个文件齐全时直接读取，缺少其中一部分时会列出缺失文件并停止，
+保留已有数据。六个文件都不存在时才自动生成合成数据。
+
+想单独试跑合成样例，可指定一个新目录，例如
+`python scripts/run_pipeline.py --config configs/smoke.yaml --run-dir runs/demo-01`。
+**`--force-data` 会用合成数据覆盖该运行目录下的六个输入文件**，请勿对真实数据目录使用。
 
 ### 5.2 节点特征（23 列）
 

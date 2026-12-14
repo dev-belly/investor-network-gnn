@@ -20,8 +20,8 @@ log = get_logger(__name__)
 def load_or_generate(raw_dir: Path, cfg: dict, *, force: bool = False) -> LoadedData:
     """Return a :class:`LoadedData` bundle.
 
-    If processed parquet files exist in ``raw_dir`` we re-use them; otherwise
-    we generate a synthetic universe and persist everything.
+    Reuse a complete input set. Generate synthetic data only when none of
+    the expected files exist or when the caller explicitly requests replacement.
     """
     raw_dir = Path(raw_dir)
     expected = [
@@ -32,9 +32,16 @@ def load_or_generate(raw_dir: Path, cfg: dict, *, force: bool = False) -> Loaded
         "stock_industry.parquet",
         "market_regime.parquet",
     ]
-    have_all = all((raw_dir / p).exists() for p in expected)
+    paths = [raw_dir / name for name in expected]
+    missing = [path.name for path in paths if not path.is_file()]
+    # A partial real-data import must never trigger a synthetic overwrite.
+    if missing and not force and any(path.exists() or path.is_symlink() for path in paths):
+        raise FileNotFoundError(
+            f"Incomplete input set in {raw_dir}. Missing or invalid: {', '.join(missing)}. "
+            "Restore these files or use a new --run-dir for synthetic data."
+        )
 
-    if not have_all or force:
+    if missing or force:
         log.info("Generating synthetic universe into %s", raw_dir)
         set_seed(cfg["data"]["seed"])
         bundle = generate_universe(

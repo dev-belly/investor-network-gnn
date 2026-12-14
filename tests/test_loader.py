@@ -1,9 +1,42 @@
-"""The supervised data helper must keep future labels out of model inputs."""
+"""Protect raw inputs and keep future labels out of model features."""
+
+from pathlib import Path
 
 import pandas as pd
 import pytest
 
-from src.data.loader import LoadedData
+from src.data.loader import LoadedData, load_or_generate
+from src.utils.common import load_config
+
+
+@pytest.fixture
+def smoke_config():
+    return load_config(Path(__file__).resolve().parents[1] / "configs" / "smoke.yaml")
+
+
+@pytest.mark.parametrize("existing", [1, 5])
+def test_partial_inputs_are_preserved(tmp_path, smoke_config, existing):
+    names = ["prices", "returns", "fundamentals", "fund_holdings", "stock_industry"]
+    for name in names[:existing]:
+        pd.DataFrame({"source": [name]}).to_parquet(tmp_path / f"{name}.parquet")
+
+    def snapshot():
+        return {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+
+    before = snapshot()
+    with pytest.raises(FileNotFoundError, match=r"market_regime\.parquet"):
+        load_or_generate(tmp_path, smoke_config)
+    assert snapshot() == before
+
+
+def test_generate_reuse_and_explicit_regeneration(tmp_path, smoke_config):
+    raw = tmp_path / "raw"
+    initial = load_or_generate(raw, smoke_config)
+    smoke_config["data"]["seed"] += 1
+    cached = load_or_generate(raw, smoke_config)
+    pd.testing.assert_frame_equal(cached.bundle.prices, initial.bundle.prices)
+    regenerated = load_or_generate(raw, smoke_config, force=True)
+    assert not regenerated.bundle.prices.equals(initial.bundle.prices)
 
 
 @pytest.mark.parametrize("bounded", [False, True])
