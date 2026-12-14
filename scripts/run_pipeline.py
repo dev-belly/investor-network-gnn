@@ -113,7 +113,10 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--no-ablation", action="store_true", help="Skip ablation studies.")
     p.add_argument("--seed", type=int, help="Override the data and model random seed.")
     p.add_argument("--run-dir", type=Path, help="Isolated directory for this run's data and outputs.")
-    p.add_argument("--force-data", action="store_true", help="Regenerate synthetic data in the run directory.")
+    p.add_argument(
+        "--force-data", action="store_true",
+        help="Overwrite the six raw input files in the run directory with synthetic data.",
+    )
     return p.parse_args()
 
 
